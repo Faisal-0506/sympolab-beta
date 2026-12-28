@@ -57,62 +57,6 @@ def ordered_query(model):
     return select(model).order_by(model.id)
 
 
-# Public read endpoints -----------------------------------------------------
-
-@router.get("/{resource}")
-def list_content(resource: str, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
-    model, published_field = get_resource(resource)
-    if resource == "inquiries":
-        raise HTTPException(status_code=404, detail="CMS resource not found")
-
-    if resource == "service-features":
-        statement = (
-            select(ServiceFeature)
-            .join(Service, Service.id == ServiceFeature.service_id)
-            .where(Service.is_published.is_(True))
-            .order_by(ServiceFeature.sort_order, ServiceFeature.id)
-        )
-    else:
-        statement = ordered_query(model)
-        if published_field:
-            statement = statement.where(getattr(model, published_field).is_(True))
-
-    return [serialize(item) for item in db.scalars(statement).all()]
-
-
-@router.get("/{resource}/{record_id}")
-def get_content(
-    resource: str,
-    record_id: int,
-    db: Session = Depends(get_db),
-):
-    model, published_field = get_resource(resource)
-    if resource == "inquiries":
-        raise HTTPException(status_code=404, detail="CMS resource not found")
-
-    item = db.get(model, record_id)
-    if not item:
-        raise HTTPException(status_code=404, detail="Content not found")
-
-    if published_field and not getattr(item, published_field):
-        raise HTTPException(status_code=404, detail="Content not found")
-    if resource == "service-features" and not item.service.is_published:
-        raise HTTPException(status_code=404, detail="Content not found")
-
-    return serialize(item)
-
-
-# Visitor contact form ------------------------------------------------------
-
-@router.post("/inquiries", status_code=status.HTTP_201_CREATED)
-def create_inquiry(payload: InquiryCreate, db: Session = Depends(get_db)):
-    inquiry = ContactInquiry(**payload.model_dump())
-    db.add(inquiry)
-    db.commit()
-    db.refresh(inquiry)
-    return serialize(inquiry)
-
-
 # Admin-only endpoints ------------------------------------------------------
 
 @router.get("/admin/inquiries")
@@ -227,3 +171,65 @@ def admin_delete_content(
     db.delete(item)
     db.commit()
     return None
+
+
+# Public read endpoints -----------------------------------------------------
+
+# Public read endpoints -----------------------------------------------------
+
+@router.get("/{resource}")
+def list_content(resource: str, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    model, published_field = get_resource(resource)
+    if resource == "inquiries":
+        raise HTTPException(status_code=404, detail="CMS resource not found")
+
+    if resource == "service-features":
+        statement = (
+            select(ServiceFeature)
+            .join(Service, Service.id == ServiceFeature.service_id)
+            .where(Service.is_published.is_(True))
+            .order_by(ServiceFeature.sort_order, ServiceFeature.id)
+        )
+    else:
+        statement = ordered_query(model)
+        if published_field:
+            statement = statement.where(getattr(model, published_field).is_(True))
+
+    return [serialize(item) for item in db.scalars(statement).all()]
+
+
+@router.get("/{resource}/{record_id}")
+def get_content(
+    resource: str,
+    record_id: int,
+    db: Session = Depends(get_db),
+):
+    model, published_field = get_resource(resource)
+    if resource == "inquiries":
+        raise HTTPException(status_code=404, detail="CMS resource not found")
+
+    item = db.get(model, record_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Content not found")
+
+    if published_field and not getattr(item, published_field):
+        raise HTTPException(status_code=404, detail="Content not found")
+    if resource == "service-features" and not item.service.is_published:
+        raise HTTPException(status_code=404, detail="Content not found")
+
+    return serialize(item)
+
+
+
+
+# Visitor contact form ------------------------------------------------------
+
+@router.post("/inquiries", status_code=status.HTTP_201_CREATED)
+def create_inquiry(payload: InquiryCreate, db: Session = Depends(get_db)):
+    inquiry = ContactInquiry(**payload.model_dump())
+    db.add(inquiry)
+    db.commit()
+    db.refresh(inquiry)
+    return serialize(inquiry)
+
+
