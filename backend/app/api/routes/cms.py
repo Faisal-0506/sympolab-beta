@@ -159,3 +159,26 @@ def delete_content(
     db.delete(item)
     db.commit()
     return None
+
+
+@router.get("/admin/inquiries")
+def admin_list_inquiries(
+    db: Session = Depends(get_db),
+    _admin=Depends(get_current_admin),
+) -> list[dict[str, Any]]:
+    statement = select(ContactInquiry).order_by(ContactInquiry.created_at.desc())
+    return [serialize(item) for item in db.scalars(statement).all()]
+
+
+@router.get("/admin/{resource}")
+def admin_list_content(
+    resource: str,
+    db: Session = Depends(get_db),
+    _admin=Depends(get_current_admin),
+) -> list[dict[str, Any]]:
+    model, _ = get_resource(resource)
+    if resource == "inquiries":
+        statement = select(ContactInquiry).order_by(ContactInquiry.created_at.desc())
+    else:
+        statement = select(model).order_by(model.id)
+    return [serialize(item) for item in db.scalars(statement).all()]
