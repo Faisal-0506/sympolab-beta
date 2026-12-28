@@ -33,10 +33,15 @@ PUBLIC_WRITABLE_INQUIRY_FIELDS = {"name", "email", "phone", "service", "project_
 
 
 def serialize(instance: Any) -> dict[str, Any]:
-    return {
+    data = {
         column.key: getattr(instance, column.key)
         for column in inspect(instance).mapper.column_attrs
     }
+    if isinstance(instance, Service):
+        data["features"] = [
+            serialize(feature) for feature in instance.features
+        ]
+    return data
 
 
 def get_resource(resource: str):
@@ -97,6 +102,90 @@ def admin_list_content(
     else:
         statement = select(model).order_by(model.id)
     return [serialize(item) for item in db.scalars(statement).all()]
+
+
+
+@router.post("/admin/{resource}", status_code=status.HTTP_201_CREATED)
+def admin_create_content(
+    resource: str,
+    payload: dict[str, Any],
+    db: Session = Depends(get_db),
+    _admin=Depends(get_current_admin),
+):
+    model, _ = get_resource(resource)
+    if resource in {"inquiries", "service-features"}:
+        raise HTTPException(status_code=405, detail="This resource cannot be created here")
+    allowed = {column.key for column in inspect(model).mapper.column_attrs} - READ_ONLY_FIELDS
+    clean = {key: value for key, value in payload.items() if key in allowed}
+    features = payload.get("features") if resource == "services" else None
+    try:
+        item = model(**clean)
+        if resource == "services" and features is not None:
+            item.features = [
+                ServiceFeature(**{key: value for key, value in feature.items()
+                                  if key in {"title", "description", "sort_order"}})
+                for feature in features
+            ]
+        db.add(item)
+        db.commit()
+        db.refresh(item)
+        return serialize(item)
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=422, detail="Invalid CMS data")
+
+
+@router.patch("/admin/{resource}/{record_id}")
+def admin_update_content(
+    resource: str,
+    record_id: int,
+    payload: dict[str, Any],
+    db: Session = Depends(get_db),
+    _admin=Depends(get_current_admin),
+):
+    model, _ = get_resource(resource)
+    item = db.get(model, record_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Content not found")
+    if resource == "inquiries":
+        allowed = {"status"}
+    else:
+        allowed = {column.key for column in inspect(model).mapper.column_attrs} - READ_ONLY_FIELDS
+    features = payload.get("features") if resource == "services" else None
+    for key, value in payload.items():
+        if key in allowed:
+            setattr(item, key, value)
+    if resource == "services" and features is not None:
+        item.features = [
+            ServiceFeature(**{key: value for key, value in feature.items()
+                              if key in {"title", "description", "sort_order"}})
+            for feature in features
+        ]
+    try:
+        db.commit()
+        db.refresh(item)
+        return serialize(item)
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=422, detail="Invalid CMS data")
+
+
+@router.delete("/admin/{resource}/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
+def admin_delete_content(
+    resource: str,
+    record_id: int,
+    db: Session = Depends(get_db),
+    _admin=Depends(get_current_admin),
+):
+    model, _ = get_resource(resource)
+    if resource == "inquiries":
+        raise HTTPException(status_code=405, detail="Inquiries should be archived, not deleted")
+    item = db.get(model, record_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Content not found")
+    db.delete(item)
+    db.commit()
+    return None
 
 
 @router.get("/{resource}/{record_id}")
