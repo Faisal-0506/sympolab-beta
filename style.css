@@ -552,3 +552,61 @@ body::before {
   border-radius: 0 !important;
   background: transparent !important;
 }
+
+
+/* SympoLab refinement pass: calmer spacing, consistent surfaces and responsive rhythm */
+:root {
+  --site-gutter: clamp(20px, 5.2vw, 76px);
+  --section-space: clamp(76px, 8vw, 112px);
+}
+html { scroll-behavior: smooth; scroll-padding-top: 96px; }
+body { overflow-x: hidden; }
+.section-wrap { width: min(1180px, calc(100% - 2 * var(--site-gutter))); margin-inline: auto; }
+.section-block { padding-block: var(--section-space); }
+.section-heading { gap: 18px; margin-bottom: 38px; }
+.section-heading h2, .about-left h2, .contact-copy h2 {
+  line-height: 1.12;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.section-heading > p, .intro-inner p, .about-item p, .contact-copy > p {
+  line-height: 1.75;
+  max-width: 62ch;
+}
+.service-grid { border-radius: 16px; overflow: hidden; }
+.service-card { padding: clamp(22px, 2.6vw, 32px); }
+.service-card h3, .project-info h3, .process-title h3 { letter-spacing: -.02em; }
+.project-grid { gap: 22px; }
+.project-card { overflow: hidden; }
+.project-info { padding: clamp(20px, 2.4vw, 28px); }
+.process-list { border-radius: 16px; overflow: hidden; }
+.process-item { padding: clamp(22px, 3vw, 34px); }
+.about-grid, .about-section .about-grid { gap: clamp(34px, 6vw, 84px); }
+.about-item { padding-block: 24px; }
+.contact-grid { gap: clamp(36px, 6vw, 82px); }
+.contact-form { padding: clamp(22px, 3vw, 34px); }
+input, textarea, select { min-height: 46px; border-radius: 9px; }
+textarea { min-height: 120px; }
+.button { min-height: 44px; padding-inline: 18px; transition: transform .2s ease, box-shadow .2s ease, background .2s ease; }
+.button:active { transform: translateY(1px); }
+.header { min-height: 76px; }
+.brand-image img { max-height: 48px; }
+@media (max-width: 800px) {
+  :root { --site-gutter: 24px; --section-space: 76px; }
+  .section-heading { margin-bottom: 28px; }
+  .service-grid, .project-grid { gap: 16px; }
+  .contact-form { padding: 22px; }
+}
+@media (max-width: 520px) {
+  :root { --site-gutter: 18px; --section-space: 64px; }
+  .section-heading h2, .about-left h2, .contact-copy h2 { font-size: clamp(30px, 9vw, 40px); }
+  .service-card { min-height: 0; padding: 22px; }
+  .process-item { padding: 22px 18px; }
+  .contact-form { padding: 18px; border-radius: 12px; }
+  .hero { padding-inline: var(--site-gutter); }
+  .header { height: 70px; min-height: 70px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
